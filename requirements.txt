@@ -1,0 +1,11 @@
+paho-mqtt
+requests
+pandas
+pillow
+numpy
+opencv-python
+uvicorn
+fastapi
+python-multipart
+pyocr
+pytesseract

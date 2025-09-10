@@ -1,0 +1,33 @@
+# colcon build artifacts
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
+
+# Videos / recordings
+*.mp4
+src/movie/
+
+# Images generated at runtime
+src/_current_*.jpg
+src/image.jpg
+src/image-check.jpg
+src/test-drawing.jpg
+dummy/image.jpg
+
+# Backups / old versions
+*.bk
+*.org
+src-org/
+
+# OS / editor / local settings
+.DS_Store
+.claude/settings.local.json
+package-lock.json
+node_modules/
+
+# Calibration source images (results kept in src/calib_files)
+src/images/

@@ -1,0 +1,250 @@
+{
+  "name": "CENTRA",
+  "path": "/ros2_ws/src/camera_system/templates",
+  "threshold": 0.8,
+  "gray": true,
+  "offset": 50,
+  "icon": [
+    {
+      "name": "check engine",
+      "path": "/ros2_ws/src/camera_system/templates/check_engine.png",
+      "type": "bool",
+      "shape": "box",
+      "top_left": {
+        "x": 889,
+        "y": 368
+      },
+      "bottom_right": {
+        "x": 978,
+        "y": 440
+      }
+    },
+    {
+      "name": "OIL level",
+      "path": "/ros2_ws/src/camera_system/templates/OIL level.png",
+      "type": "bool",
+      "shape": "box",
+      "top_left": {
+        "x": 754,
+        "y": 565
+      },
+      "bottom_right": {
+        "x": 844,
+        "y": 617
+      }
+    }
+  ],
+  "meter": [
+    {
+      "name": "taco",
+      "path": "/ros2_ws/src/camera_system/templates/Fuel Control.png",
+      "type": "float",
+      "shape": "circle",
+      "center": {
+        "x": 557,
+        "y": 631
+      },
+      "radius": 262,
+      "ratio": 1,
+      "circumference": [
+        {
+          "position": {
+            "x": 338.257638,
+            "y": 777.156669
+          },
+          "value": 0.0
+        },
+        {
+          "position": {
+            "x": 295.292879,
+            "y": 644.920213
+          },
+          "value": 0.1
+        },
+        {
+          "position": {
+            "x": 324.103562,
+            "y": 512.123259
+          },
+          "value": 0.2
+        },
+        {
+          "position": {
+            "x": 422.355035,
+            "y": 406.896812
+          },
+          "value": 0.3
+        },
+        {
+          "position": {
+            "x": 557.003817,
+            "y": 369.004248
+          },
+          "value": 0.4
+        },
+        {
+          "position": {
+            "x": 689.422665,
+            "y": 403.82664
+          },
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "name": "speed",
+      "path": "/ros2_ws/src/camera_system/templates/Fuel Control.png",
+      "type": "float",
+      "shape": "circle",
+      "center": {
+        "x": 1785,
+        "y": 566
+      },
+      "radius": 277,
+      "ratio": 1,
+      "circumference": [
+        {
+          "position": {
+            "x": 1567.947559,
+            "y": 738.096595
+          },
+          "value": 0.0
+        },
+        {
+          "position": {
+            "x": 1518.848192,
+            "y": 642.760765
+          },
+          "value": 0.2
+        },
+        {
+          "position": {
+            "x": 1508.942564,
+            "y": 543.168182
+          },
+          "value": 0.4
+        },
+        {
+          "position": {
+            "x": 1536.27596,
+            "y": 444.076451
+          },
+          "value": 0.6
+        },
+        {
+          "position": {
+            "x": 1586.967328,
+            "y": 372.319694
+          },
+          "value": 0.8
+        },
+        {
+          "position": {
+            "x": 1669.321163,
+            "y": 314.310893
+          },
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "Fuel",
+      "path": "/ros2_ws/src/camera_system/templates/Fuel Control.png",
+      "type": "float",
+      "shape": "circle",
+      "center": {
+        "x": 1808,
+        "y": 706
+      },
+      "radius": 128,
+      "ratio": 1,
+      "circumference": [
+        {
+          "position": {
+            "x": 1715.297145,
+            "y": 794.262
+          },
+          "value": 0.0
+        },
+        {
+          "position": {
+            "x": 1759.963487,
+            "y": 824.644399
+          },
+          "value": 0.25
+        },
+        {
+          "position": {
+            "x": 1806.162869,
+            "y": 833.986816
+          },
+          "value": 0.5
+        },
+        {
+          "position": {
+            "x": 1851.314067,
+            "y": 826.448709
+          },
+          "value": 0.75
+        },
+        {
+          "position": {
+            "x": 1902.332557,
+            "y": 792.518026
+          },
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "water temp",
+      "path": "/ros2_ws/src/camera_system/templates/temp water engine.png",
+      "type": "float",
+      "shape": "circle",
+      "center": {
+        "x": 566,
+        "y": 774
+      },
+      "radius": 124,
+      "ratio": 1,
+      "circumference": [
+        {
+          "position": {
+            "x": 480.113724,
+            "y": 863.44019
+          },
+          "value": 0
+        },
+        {
+          "position": {
+            "x": 562.685676,
+            "y": 897.955699
+          },
+          "value": 0.5
+        },
+        {
+          "position": {
+            "x": 655.37236,
+            "y": 859.956857
+          },
+          "value": 1
+        }
+      ]
+    }
+  ],
+  "ocr": [
+    {
+      "name": "odometer",
+      "type": "int",
+      "shape": "box",
+      "top_left": {
+        "x": 1155,
+        "y": 769
+      },
+      "bottom_right": {
+        "x": 1292,
+        "y": 826
+      }
+    }
+  ]
+}

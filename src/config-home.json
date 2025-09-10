@@ -1,0 +1,27 @@
+{
+  "mqtt": {
+    "_host": "172.20.10.5",
+    "__host": "192.168.0.200",
+    "host": "192.168.1.228",
+    "port": "1883",
+    "wsPort": "9001"
+  },
+  "RestAPI": {
+    "host": "192.168.1.125",
+    "__host": "192.168.0.45",
+    "_host": "172.20.10.3",
+    "port": "8000"
+  },
+  "camera": {
+    "width": 2304,
+    "height": 1296,
+    "scale": 0.25,
+    "focus_length": "10.12768268585205",
+    "exposure": 60000,
+    "AnalogueGain": 1,
+    "buffer_seconds": 180
+  },
+  "frame": 0,
+  "bench": "T40CD",
+  "path": "./config"
+}

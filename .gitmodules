@@ -1,0 +1,16 @@
+[submodule "src/picamera_ros2"]
+	path = src/picamera_ros2
+	url = https://github.com/Ar-Ray-code/picamera_ros2
+	branch = ros2
+[submodule "src/RSL"]
+	path = src/RSL
+	url = https://github.com/PickNikRobotics/RSL.git
+	branch = main
+[submodule "src/vision_opencv"]
+	path = src/vision_opencv
+	url = https://github.com/ros-perception/vision_opencv.git
+	branch = iron
+[submodule "src/ros-perception/image_common"]
+	path = src/ros-perception/image_common
+	url = https://github.com/ros-perception/image_common.git
+	branch = jazzy
