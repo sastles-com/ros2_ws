@@ -14,7 +14,7 @@
 #   hostname   PC名（raspi-T<番号>CD）を設定。反映は再起動後
 #   wifi       入力した Wi-Fi に固定IP 192.168.11.<番号> で接続する設定を作成（NetworkManager）
 #              SSH 接続中は切り替えず、再起動後に新しい IP で接続
-#   apt        システムパッケージ（Mosquitto, Tesseract, Picamera2, OpenCV, ビルドツール）
+#   apt        システムパッケージ（Mosquitto, Tesseract, Picamera2, OpenCV, ビルドツール, Node.js/npm）
 #   mosquitto  mosquitto.conf を配置してサービスを有効化
 #   venv       .venv を --system-site-packages 付きで作り直し、pip パッケージを導入
 #   ros2       ROS 2 Jazzy (ros_base + cv_bridge) を /opt/ros/jazzy に導入
@@ -66,7 +66,8 @@ step_apt() {
     tesseract-ocr tesseract-ocr-eng \
     python3-picamera2 python3-libcamera rpicam-apps \
     python3-opencv python3-numpy libopencv-dev libboost-python-dev \
-    terminator fonts-noto-cjk zstd curl
+    terminator fonts-noto-cjk zstd curl \
+    nodejs npm
 }
 
 # ---------------------------------------------------------------------------
