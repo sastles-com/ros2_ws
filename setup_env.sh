@@ -5,11 +5,13 @@
 #   bash ~/ros2_ws/setup_env.sh            # 全ステップ実行
 #   bash ~/ros2_ws/setup_env.sh apt venv   # 指定ステップのみ実行
 #
-# ステップ: apt mosquitto venv ros2 config perms ja terminator autostart check
+# ステップ: apt mosquitto venv ros2 config perms ja terminator autostart check ros2pack
 #   apt        システムパッケージ（Mosquitto, Tesseract, Picamera2, OpenCV, ビルドツール）
 #   mosquitto  mosquitto.conf を配置してサービスを有効化
 #   venv       .venv を --system-site-packages 付きで作り直し、pip パッケージを導入
-#   ros2       ROS 2 Jazzy (ros_base + cv_bridge) をソースビルドして /opt/ros/jazzy に導入（数時間）
+#   ros2       ROS 2 Jazzy (ros_base + cv_bridge) を /opt/ros/jazzy に導入
+#              まずビルド済み tar（ROS_TARBALL）を展開し、取得できなければソースビルド（数時間）
+#              ROS_TARBALL= （空）で実行すると必ずソースビルド。ローカルの tar のパスも指定可
 #   config     PC名（例: raspi-T43CD）から src/config.json を設定
 #              bench=T43CD、RestAPI.host=192.168.11.43、mqtt.host=192.168.11.143
 #   perms      ros2_ws 直下の *.sh に実行権限を付与
@@ -18,6 +20,8 @@
 #   autostart  デスクトップにログインしたとき start.sh（terminator -l video）を自動起動
 #              無効にするには ~/.config/autostart/ros2_ws.desktop を削除
 #   check      import と各サービスの確認
+#   ros2pack   ビルド済みの /opt/ros/jazzy を tar に固める（全ステップ実行には含まれない）
+#              できた tar を GitHub Release に置くと、他の Pi は ros2 ステップでそれを使う
 #
 # 何度実行しても同じ結果になるように作っています（済んでいるものはスキップ）。
 
@@ -28,6 +32,13 @@ ROS_DISTRO=jazzy
 ROS_PREFIX=/opt/ros/$ROS_DISTRO
 ROS_SRC="$HOME/ros2_${ROS_DISTRO}"
 LOG_DIR="$WS/setup_logs"
+# ビルド済み ROS 2 の tar（URL またはローカルパス）。同じ OS (trixie) / aarch64 でのみ使える
+ROS_TARBALL_NAME="ros2_${ROS_DISTRO}-trixie-aarch64.tar.zst"
+ROS_RELEASE_TAG="ros2-${ROS_DISTRO}-trixie-aarch64"
+ROS_TARBALL="${ROS_TARBALL-https://github.com/sastles-com/ros2_ws/releases/download/$ROS_RELEASE_TAG/$ROS_TARBALL_NAME}"
+# rosdep で解決しないキーと、ROS 2 の実行・ビルドに使う apt の Python ライブラリ
+ROS_SKIP_KEYS="fastcdr rti-connext-dds-6.0.1 urdfdom_headers"
+ROS_PY_DEPS="python3-empy python3-catkin-pkg python3-rospkg python3-rosdistro python3-lark python3-yaml python3-setuptools"
 mkdir -p "$LOG_DIR"
 
 log()  { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
@@ -47,7 +58,7 @@ step_apt() {
     tesseract-ocr tesseract-ocr-eng \
     python3-picamera2 python3-libcamera rpicam-apps \
     python3-opencv python3-numpy libopencv-dev libboost-python-dev \
-    terminator fonts-noto-cjk
+    terminator fonts-noto-cjk zstd curl
 }
 
 # ---------------------------------------------------------------------------
@@ -85,11 +96,49 @@ step_venv() {
 }
 
 # ---------------------------------------------------------------------------
+# ビルド済み tar を展開する。成功したら 0、使えなければ 1（ソースビルドへ）
+install_ros2_prebuilt() {
+  [ -n "$ROS_TARBALL" ] || return 1
+  local src="$ROS_TARBALL" dl="" tmp="$ROS_PREFIX.extract"
+  if [[ "$src" =~ ^https?:// ]]; then
+    log "ビルド済み ROS 2 を取得: $src"
+    dl="$HOME/$ROS_TARBALL_NAME.part"
+    if ! curl -fL --retry 5 --retry-delay 5 -o "$dl" "$src"; then
+      rm -f "$dl"; warn "取得できませんでした。ソースビルドに切り替えます"; return 1
+    fi
+    src="$dl"
+  fi
+  [ -f "$src" ] || { warn "$src がありません。ソースビルドに切り替えます"; return 1; }
+  command -v zstd >/dev/null || sudo apt-get install -y zstd
+
+  log "ビルド済み ROS 2 を $ROS_PREFIX に展開"
+  # 途中で失敗しても setup.bash だけ残らないよう、一時ディレクトリに展開してから移す
+  sudo rm -rf "$tmp"; sudo mkdir -p "$tmp"
+  if ! sudo tar --zstd -xf "$src" -C "$tmp"; then
+    sudo rm -rf "$tmp"; [ -n "$dl" ] && rm -f "$dl"
+    warn "展開に失敗しました。ソースビルドに切り替えます"; return 1
+  fi
+  sudo rm -rf "$ROS_PREFIX"; sudo mv "$tmp" "$ROS_PREFIX"
+  sudo chown -R "$USER" "$ROS_PREFIX"
+  [ -n "$dl" ] && rm -f "$dl"
+
+  # 実行に必要なライブラリ（ビルドした Pi で rosdep が入れたもの）
+  sudo apt-get install -y $ROS_PY_DEPS || warn "一部の Python ライブラリが apt で入りませんでした"
+  if [ -s "$ROS_PREFIX/apt-deps.txt" ]; then
+    xargs -a "$ROS_PREFIX/apt-deps.txt" sudo apt-get install -y \
+      || warn "apt-deps.txt の一部が入りませんでした"
+  else
+    warn "apt-deps.txt がありません。実行時に足りないライブラリがあれば apt で入れてください"
+  fi
+  [ -f "$ROS_PREFIX/setup.bash" ]
+}
+
 step_ros2() {
   if [ -f "$ROS_PREFIX/setup.bash" ]; then
     log "ROS 2 $ROS_DISTRO は導入済み（$ROS_PREFIX）。スキップします"
     return
   fi
+  install_ros2_prebuilt && { log "ビルド済み ROS 2 を導入しました"; return; }
   log "ROS 2 $ROS_DISTRO をソースビルド（ros_base + cv_bridge）。数時間かかります"
 
   # ビルドツールは venv ではなくシステムの Python で動かす（venv 有効のまま実行されても外す）
@@ -99,8 +148,7 @@ step_ros2() {
   hash -r
 
   # ROS のビルド時に使う Python ライブラリ（trixie の apt にある）
-  sudo apt-get install -y python3-empy python3-catkin-pkg python3-rospkg \
-    python3-rosdistro python3-lark python3-yaml python3-setuptools \
+  sudo apt-get install -y $ROS_PY_DEPS \
     || warn "一部の Python ライブラリが apt で入りませんでした"
 
   # colcon / rosdep / vcstool は trixie の apt にないため、ユーザー領域に pip で入れる
@@ -148,7 +196,7 @@ EOF
   rosdep update
   # trixie 用の rosdep 定義がない場合に備え bookworm として解決。失敗しても続行し、ビルドで判断する
   rosdep install --from-paths src --ignore-src -y -r --rosdistro "$ROS_DISTRO" \
-    --os=debian:bookworm --skip-keys "fastcdr rti-connext-dds-6.0.1 urdfdom_headers" \
+    --os=debian:bookworm --skip-keys "$ROS_SKIP_KEYS" \
     2>&1 | tee "$LOG_DIR/rosdep.log" || warn "rosdep で解決できないキーがあります（$LOG_DIR/rosdep.log）"
 
   # メモリが 4GB 以下なら並列数を絞る
@@ -283,6 +331,38 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
+# /opt/ros/jazzy を tar に固める。rosdep が入れた apt パッケージの一覧も同梱する
+step_ros2pack() {
+  [ -f "$ROS_PREFIX/setup.bash" ] || die "$ROS_PREFIX に ROS 2 がありません。先に ros2 ステップを実行してください"
+  log "rosdep が必要とする apt パッケージの一覧を作成"
+  local rosdep out="$HOME/$ROS_TARBALL_NAME"
+  rosdep=$(command -v rosdep || echo "$HOME/.local/bin/rosdep")
+  if [ -d "$ROS_SRC/src" ] && [ -x "$rosdep" ]; then
+    { "$rosdep" install -s --reinstall --from-paths "$ROS_SRC/src" --ignore-src -r \
+        --rosdistro "$ROS_DISTRO" --os=debian:bookworm --skip-keys "$ROS_SKIP_KEYS" 2>/dev/null || true; } \
+      | awk '/apt-get install/{print $NF}' | sort -u > "$ROS_PREFIX/apt-deps.txt"
+    echo "  $(wc -l < "$ROS_PREFIX/apt-deps.txt") パッケージ → $ROS_PREFIX/apt-deps.txt"
+  else
+    warn "$ROS_SRC/src か rosdep がないため apt-deps.txt を作れません"
+  fi
+
+  log "$ROS_PREFIX を $out に固める"
+  command -v zstd >/dev/null || sudo apt-get install -y zstd
+  tar -C "$ROS_PREFIX" -I 'zstd -T0 -10' -cf "$out.part" . && mv "$out.part" "$out"
+  ls -lh "$out"
+  cat <<EOF
+
+  GitHub Release に置くには（gh にログイン済みの Pi で）:
+    gh release create $ROS_RELEASE_TAG "$out" -R sastles-com/ros2_ws \\
+      --title "ROS 2 $ROS_DISTRO (trixie / aarch64)" --notes "setup_env.sh ros2 が使うビルド済み ROS 2"
+  更新するとき:
+    gh release upload $ROS_RELEASE_TAG "$out" -R sastles-com/ros2_ws --clobber
+  USB などで渡すとき:
+    ROS_TARBALL=/media/\$USER/USB/$ROS_TARBALL_NAME bash ~/ros2_ws/setup_env.sh ros2
+EOF
+}
+
+# ---------------------------------------------------------------------------
 step_check() {
   log "動作確認"
   set +eu
@@ -323,7 +403,7 @@ steps=("$@")
 [ ${#steps[@]} -eq 0 ] && steps=(apt mosquitto venv ros2 config perms ja terminator autostart check)
 for s in "${steps[@]}"; do
   case "$s" in
-    apt|mosquitto|venv|ros2|config|perms|ja|terminator|autostart|check) "step_$s" ;;
-    *) die "不明なステップ: $s（apt mosquitto venv ros2 config perms ja terminator autostart check）" ;;
+    apt|mosquitto|venv|ros2|config|perms|ja|terminator|autostart|check|ros2pack) "step_$s" ;;
+    *) die "不明なステップ: $s（apt mosquitto venv ros2 config perms ja terminator autostart check ros2pack）" ;;
   esac
 done
