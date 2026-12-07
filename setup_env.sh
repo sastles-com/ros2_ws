@@ -5,13 +5,18 @@
 #   bash ~/ros2_ws/setup_env.sh            # 全ステップ実行
 #   bash ~/ros2_ws/setup_env.sh apt venv   # 指定ステップのみ実行
 #
-# ステップ: apt mosquitto venv ros2 config check
+# ステップ: apt mosquitto venv ros2 config perms ja terminator autostart check
 #   apt        システムパッケージ（Mosquitto, Tesseract, Picamera2, OpenCV, ビルドツール）
 #   mosquitto  mosquitto.conf を配置してサービスを有効化
 #   venv       .venv を --system-site-packages 付きで作り直し、pip パッケージを導入
 #   ros2       ROS 2 Jazzy (ros_base + cv_bridge) をソースビルドして /opt/ros/jazzy に導入（数時間）
 #   config     PC名（例: raspi-T43CD）から src/config.json を設定
 #              bench=T43CD、RestAPI.host=192.168.11.43、mqtt.host=192.168.11.143
+#   perms      ros2_ws 直下の *.sh に実行権限を付与
+#   ja         日本語入力（fcitx5 + Mozc）と日本語フォントを導入。反映には再ログインが必要
+#   terminator terminator.conf を ~/.config/terminator/config に配置（レイアウト video）
+#   autostart  デスクトップにログインしたとき start.sh（terminator -l video）を自動起動
+#              無効にするには ~/.config/autostart/ros2_ws.desktop を削除
 #   check      import と各サービスの確認
 #
 # 何度実行しても同じ結果になるように作っています（済んでいるものはスキップ）。
@@ -42,7 +47,7 @@ step_apt() {
     tesseract-ocr tesseract-ocr-eng \
     python3-picamera2 python3-libcamera rpicam-apps \
     python3-opencv python3-numpy libopencv-dev libboost-python-dev \
-    terminator
+    terminator fonts-noto-cjk
 }
 
 # ---------------------------------------------------------------------------
@@ -193,6 +198,91 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
+step_perms() {
+  log "ros2_ws 直下の .sh に実行権限を付与"
+  find "$WS" -maxdepth 1 -type f -name '*.sh' -print -exec chmod +x {} +
+}
+
+# ---------------------------------------------------------------------------
+# 日本語入力: fcitx5 + Mozc。Raspberry Pi OS (labwc / Wayland) と X11 の両方に対応
+step_ja() {
+  log "日本語入力（fcitx5 + Mozc）を導入"
+  sudo apt-get install -y fcitx5 fcitx5-mozc fcitx5-config-qt fcitx5-frontend-gtk3 \
+    fcitx5-frontend-gtk4 fcitx5-frontend-qt5 im-config fonts-noto-cjk
+  # X11 セッション用
+  im-config -n fcitx5
+
+  # labwc (Wayland) セッション用の環境変数と自動起動
+  local labwc="$HOME/.config/labwc" kv
+  mkdir -p "$labwc"
+  touch "$labwc/environment" "$labwc/autostart"
+  for kv in XMODIFIERS=@im=fcitx GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx SDL_IM_MODULE=fcitx; do
+    grep -qx "$kv" "$labwc/environment" || echo "$kv" >> "$labwc/environment"
+  done
+  grep -q 'fcitx5' "$labwc/autostart" || echo 'fcitx5 -d --replace &' >> "$labwc/autostart"
+
+  # 入力メソッドの並び（キーボード配列 + Mozc）。既存の設定があれば触らない
+  local profile="$HOME/.config/fcitx5/profile" layout
+  layout=$(. /etc/default/keyboard 2>/dev/null; echo "${XKBLAYOUT:-jp}" | cut -d, -f1)
+  if [ ! -f "$profile" ]; then
+    mkdir -p "$(dirname "$profile")"
+    cat > "$profile" <<EOF
+[Groups/0]
+Name=Default
+Default Layout=$layout
+DefaultIM=mozc
+
+[Groups/0/Items/0]
+Name=keyboard-$layout
+Layout=
+
+[Groups/0/Items/1]
+Name=mozc
+Layout=
+
+[GroupOrder]
+0=Default
+EOF
+    echo "  $profile を作成（配列: $layout）"
+  else
+    echo "  $profile は既にあるので変更しません"
+  fi
+  warn "日本語入力は再ログイン（または再起動）後に有効になります。切替: Ctrl+Space / 半角全角"
+}
+
+# ---------------------------------------------------------------------------
+step_terminator() {
+  log "Terminator を設定"
+  command -v terminator >/dev/null || sudo apt-get install -y terminator fonts-noto-cjk
+  local dst="$HOME/.config/terminator/config"
+  if [ -f "$dst" ] && ! cmp -s "$WS/terminator.conf" "$dst"; then
+    cp "$dst" "$dst.bak-$(date +%Y%m%d%H%M%S)"
+    echo "  既存の設定を $dst.bak-* に退避"
+  fi
+  install -D -m 644 "$WS/terminator.conf" "$dst"
+  echo "  レイアウト video: bash ~/ros2_ws/start.sh で起動"
+}
+
+# ---------------------------------------------------------------------------
+# XDG autostart は labwc (Wayland) と X11 (LXDE) の両方で読まれる
+step_autostart() {
+  log "ログイン時に start.sh を自動起動するよう設定"
+  local dst="$HOME/.config/autostart/ros2_ws.desktop"
+  mkdir -p "$(dirname "$dst")"
+  cat > "$dst" <<EOF
+[Desktop Entry]
+Type=Application
+Name=ros2_ws
+Comment=ログイン時に terminator のレイアウト video を起動
+Exec=/bin/bash -c "sleep 5; exec $WS/start.sh"
+Terminal=false
+X-GNOME-Autostart-enabled=true
+EOF
+  echo "  $dst を作成"
+  warn "電源投入だけで起動させるには、デスクトップへの自動ログインを有効にしてください（sudo raspi-config → System Options → Boot / Auto Login）"
+}
+
+# ---------------------------------------------------------------------------
 step_check() {
   log "動作確認"
   set +eu
@@ -230,10 +320,10 @@ EOF
 
 # ---------------------------------------------------------------------------
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(apt mosquitto venv ros2 config check)
+[ ${#steps[@]} -eq 0 ] && steps=(apt mosquitto venv ros2 config perms ja terminator autostart check)
 for s in "${steps[@]}"; do
   case "$s" in
-    apt|mosquitto|venv|ros2|config|check) "step_$s" ;;
-    *) die "不明なステップ: $s（apt mosquitto venv ros2 config check）" ;;
+    apt|mosquitto|venv|ros2|config|perms|ja|terminator|autostart|check) "step_$s" ;;
+    *) die "不明なステップ: $s（apt mosquitto venv ros2 config perms ja terminator autostart check）" ;;
   esac
 done
